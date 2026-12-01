@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CIPHER-CHAT | Zero-Knowledge RSA-2048 + AES-256-GCM E2EE Messenger</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #050505; color: #e5e7eb; font-family: system-ui, -apple-system, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .glass { background: rgba(13, 17, 23, 0.86); border: 1px solid rgba(34, 197, 94, 0.22); backdrop-filter: blur(12px); }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+    <!-- HEADER -->
+    <header class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_12px_#22c55e]"></span>
+        <div>
+          <div class="mono text-lg font-bold text-white">CIPHER-<span class="text-green-400">CHAT</span> <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-green-400 border border-green-500/30">ZERO-KNOWLEDGE E2EE</span></div>
+          <div class="mono text-[11px] text-gray-400">RSA-OAEP-2048 Key Exchange • AES-256-GCM • Safety Numbers • Disappearing TTL • Multi-Tab / WebRTC P2P / FastAPI Relay</div>
+        </div>
+      </div>
+      <div id="conn-badge" class="mono text-xs px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">NOT CONNECTED</div>
+    </header>
+
+    <div class="grid lg:grid-cols-12 gap-5">
+      <!-- LEFT PANEL: IDENTITY, TRANSPORT & PEERS -->
+      <aside class="lg:col-span-4 space-y-4 mono text-xs">
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="text-green-400 font-bold border-b border-white/10 pb-2">1. IDENTITY &amp; TRANSPORT</div>
+          <input id="username-input" type="text" placeholder="Your Handle (e.g. Dhanesh)" class="w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-white" />
+          <select id="transport-mode" class="w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-white">
+            <option value="tab">Multi-Tab E2EE (Same Browser, Instant)</option>
+            <option value="webrtc">WebRTC P2P (Cross-Device Serverless)</option>
+            <option value="relay">FastAPI Zero-Knowledge Relay</option>
+          </select>
+          <input id="relay-url" type="url" value="http://127.0.0.1:8030" placeholder="Relay URL (local or Render)" class="hidden w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-gray-300" />
+          <button id="btn-connect" class="w-full py-2.5 rounded-lg bg-green-500 text-black font-bold hover:bg-green-400">GENERATE RSA-2048 &amp; CONNECT</button>
+          <div class="p-2.5 rounded-lg bg-black/60 border border-white/10 space-y-1 text-[11px]">
+            <div class="text-gray-400">Your Key Fingerprint:</div>
+            <div id="my-fp" class="text-cyan-300 break-all">--</div>
+          </div>
+        </div>
+
+        <!-- WEBRTC P2P SIGNALING BOX -->
+        <div id="webrtc-box" class="hidden glass rounded-2xl p-4 space-y-2">
+          <div class="text-cyan-400 font-bold border-b border-white/10 pb-1.5">WEBRTC P2P HANDSHAKE</div>
+          <div class="flex gap-2">
+            <button id="btn-rtc-offer" class="flex-1 py-1.5 rounded bg-cyan-500 text-black font-bold">CREATE OFFER</button>
+            <button id="btn-rtc-answer" class="flex-1 py-1.5 rounded bg-amber-400 text-black font-bold">ACCEPT &amp; ANSWER</button>
+          </div>
+          <textarea id="rtc-sdp" rows="3" placeholder="Paste Offer/Answer JSON here..." class="w-full bg-black/80 border border-white/15 rounded-lg p-2 text-[10px] text-gray-200"></textarea>
+          <button id="btn-rtc-finish" class="w-full py-1.5 rounded bg-green-500/20 border border-green-500/40 text-green-300">COMPLETE ANSWER</button>
+        </div>
+
+        <!-- ACTIVE PEERS -->
+        <div class="glass rounded-2xl p-4 space-y-2">
+          <div class="flex justify-between items-center border-b border-white/10 pb-2">
+            <span class="text-green-400 font-bold">2. ACTIVE PEERS</span>
+            <button id="btn-refresh-peers" class="text-[10px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20">SYNC</button>
+          </div>
+          <div id="peers-list" class="space-y-1.5 text-[11px] text-gray-400">Connect to discover peers (open a 2nd tab to test).</div>
+          <div id="safety-box" class="hidden p-2 rounded-lg bg-green-500/10 border border-green-500/30 text-[10px] text-green-300"></div>
+        </div>
+      </aside>
+
+      <!-- CENTER: E2EE CHAT WINDOW -->
+      <main class="lg:col-span-5 glass rounded-2xl p-4 flex flex-col justify-between min-h-[540px]">
+        <div class="flex justify-between items-center border-b border-white/10 pb-2 mono text-xs">
+          <span>CHAT WITH: <strong id="active-peer" class="text-green-400">None selected</strong></span>
+          <select id="ttl-select" class="bg-black/80 border border-white/15 rounded px-2 py-1 text-[11px] text-amber-300">
+            <option value="0">TTL: Persistent</option>
+            <option value="10">TTL: 10s Burn</option>
+            <option value="30">TTL: 30s Burn</option>
+            <option value="300">TTL: 5m Burn</option>
+          </select>
+        </div>
+
+        <div id="chat-messages" class="flex-1 overflow-y-auto py-3 space-y-2.5 max-h-[400px]"></div>
+
+        <form id="chat-form" class="pt-3 border-t border-white/10 space-y-2 mono text-xs">
+          <div class="flex gap-2">
+            <input id="msg-input" type="text" placeholder="Type secret message (encrypted with AES-256-GCM)..." class="w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-white" />
+            <button type="submit" class="px-4 py-2 rounded-lg bg-green-500 text-black font-bold hover:bg-green-400 shrink-0">SEND</button>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-gray-400">
+            <label class="cursor-pointer hover:text-cyan-300">
+              📎 Attach Encrypted File (&lt;512KB)
+              <input id="file-input" type="file" class="hidden" />
+            </label>
+            <span>Server / Wire sees ciphertext only</span>
+          </div>
+        </form>
+      </main>
+
+      <!-- RIGHT PANEL: ZERO-KNOWLEDGE WIRE INSPECTOR -->
+      <aside class="lg:col-span-3 glass rounded-2xl p-4 space-y-3 mono text-xs">
+        <div class="text-cyan-400 font-bold border-b border-white/10 pb-2">3. WIRE INSPECTOR (ZERO-KNOWLEDGE)</div>
+        <p class="text-[11px] text-gray-400">Every packet below is captured on the wire before decryption, proving no plaintext leaves your device:</p>
+        <div id="wire-log" class="space-y-2 max-h-[440px] overflow-y-auto text-[10px]"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
