@@ -19,11 +19,10 @@ function getMode() {
   return document.getElementById("transport-mode").value;
 }
 function getRelayUrl() {
-  return document.getElementById("relay-url").value.trim().replace(/\/+$/, "");
+  return "https://cipher-chat-relay.onrender.com";
 }
 
 document.getElementById("transport-mode").addEventListener("change", (e) => {
-  document.getElementById("relay-url").classList.toggle("hidden", e.target.value !== "relay");
   document.getElementById("webrtc-box").classList.toggle("hidden", e.target.value !== "webrtc");
 });
 

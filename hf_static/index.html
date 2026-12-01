@@ -32,11 +32,10 @@
           <div class="text-green-400 font-bold border-b border-white/10 pb-2">1. IDENTITY &amp; TRANSPORT</div>
           <input id="username-input" type="text" placeholder="Your Handle (e.g. Dhanesh)" class="w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-white" />
           <select id="transport-mode" class="w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-white">
+            <option value="relay">FastAPI Zero-Knowledge Relay</option>
             <option value="tab">Multi-Tab E2EE (Same Browser, Instant)</option>
             <option value="webrtc">WebRTC P2P (Cross-Device Serverless)</option>
-            <option value="relay">FastAPI Zero-Knowledge Relay</option>
           </select>
-          <input id="relay-url" type="url" value="http://127.0.0.1:8030" placeholder="Relay URL (local or Render)" class="hidden w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-gray-300" />
           <button id="btn-connect" class="w-full py-2.5 rounded-lg bg-green-500 text-black font-bold hover:bg-green-400">GENERATE RSA-2048 &amp; CONNECT</button>
           <div class="p-2.5 rounded-lg bg-black/60 border border-white/10 space-y-1 text-[11px]">
             <div class="text-gray-400">Your Key Fingerprint:</div>
