@@ -68,9 +68,12 @@ function appendChatMessage({ sender, text, isMe, ttl, file }) {
 
 async function addPeer(userObj) {
   if (!userObj || userObj.username === myUsername) return;
-  const keyObj = await importRecipientPublicKey(userObj.public_key_jwk);
-  peers.set(userObj.username, { ...userObj, keyObj });
-  renderPeers();
+  if (!userObj.public_key_jwk?.n || !userObj.public_key_jwk?.e) return;
+  try {
+    const keyObj = await importRecipientPublicKey(userObj.public_key_jwk);
+    peers.set(userObj.username, { ...userObj, keyObj });
+    renderPeers();
+  } catch { /* skip malformed peer key */ }
 }
 
 async function selectPeerByName(uname) {

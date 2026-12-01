@@ -49,6 +49,8 @@ def register(req: RegisterReq):
     uname = req.username.strip()
     if not uname:
         raise HTTPException(status_code=400, detail="Username required")
+    if not req.public_key_jwk.get("n") or not req.public_key_jwk.get("e"):
+        raise HTTPException(status_code=400, detail="Valid RSA JWK (n, e) required")
     users[uname] = {
         "username": uname,
         "public_key_jwk": req.public_key_jwk,
