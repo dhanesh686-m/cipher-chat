@@ -104,3 +104,25 @@ test("identical or all-zero X25519 public key is rejected", async () => {
     /all-zero|low-order/
   );
 });
+
+test("relay POST payload contains only opaque ciphertext, iv, counter, and routing IDs", async () => {
+  const { aliceSess } = await setupPair();
+  const secret = "TOP_SECRET_PLAINTEXT_12345";
+  const env = await ratchetEncrypt(aliceSess, secret, "alice", "bob");
+  const packet = { sender: "alice", recipient: "bob", ...env, ttl_seconds: 0, kind: "text" };
+  const json = JSON.stringify(packet);
+  const parsed = JSON.parse(json);
+
+  assert.deepEqual(Object.keys(parsed).sort(), [
+    "ciphertext",
+    "counter",
+    "iv",
+    "kind",
+    "recipient",
+    "sender",
+    "ttl_seconds",
+  ]);
+  assert.equal(json.includes(secret), false);
+  assert.equal("encrypted_key" in parsed, false);
+  assert.equal("privateKey" in parsed, false);
+});
