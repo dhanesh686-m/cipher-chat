@@ -171,10 +171,16 @@ document.getElementById("btn-connect").addEventListener("click", async () => {
   const uname = document.getElementById("username-input").value.trim();
   if (!uname) return alert("Enter a handle first.");
   myUsername = uname;
-  identity = await generateIdentity();
-  document.getElementById("my-fp").textContent = identity.fingerprint;
-
   const badge = document.getElementById("conn-badge");
+  try {
+    identity = await generateIdentity();
+  } catch (err) {
+    badge.textContent = "BROWSER UNSUPPORTED: X25519 WebCrypto required";
+    badge.className = "mono text-xs px-3 py-1.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40";
+    document.getElementById("my-fp").textContent = `X25519 WebCrypto unavailable (${err.message})`;
+    return;
+  }
+  document.getElementById("my-fp").textContent = identity.fingerprint;
   const mode = getMode();
 
   if (mode === "tab") {
