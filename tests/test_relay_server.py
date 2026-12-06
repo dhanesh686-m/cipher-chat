@@ -42,8 +42,11 @@ class TestRelayServer(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertNotIn("access-control-allow-origin", res.headers)
 
-        ok = self.client.get("/health", headers={"Origin": relay_server.ALLOWED_ORIGIN})
-        self.assertEqual(ok.headers.get("access-control-allow-origin"), relay_server.ALLOWED_ORIGIN)
+        ok = self.client.get("/health", headers={"Origin": relay_server.ALLOWED_ORIGINS[0]})
+        self.assertEqual(ok.headers.get("access-control-allow-origin"), relay_server.ALLOWED_ORIGINS[0])
+
+        ok_local = self.client.get("/health", headers={"Origin": "http://localhost:8000"})
+        self.assertEqual(ok_local.headers.get("access-control-allow-origin"), "http://localhost:8000")
 
     def test_rate_limiting_returns_429(self):
         jwk = {"kty": "OKP", "crv": "X25519", "x": "abc123"}

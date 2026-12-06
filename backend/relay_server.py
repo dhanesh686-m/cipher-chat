@@ -11,7 +11,14 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "https://dhanesh686-m-cipher-chat.static.hf.space")
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "ALLOWED_ORIGIN",
+        "https://dhanesh686-m-cipher-chat.static.hf.space,http://localhost:8000",
+    ).split(",")
+    if o.strip() and o.strip() != "*"
+]
 RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "30"))
 RATE_LIMIT_WINDOW_S = float(os.getenv("RATE_LIMIT_WINDOW_S", "10.0"))
 TRUSTED_PROXIES = int(os.getenv("TRUSTED_PROXIES", "1"))
@@ -19,7 +26,7 @@ TRUSTED_PROXIES = int(os.getenv("TRUSTED_PROXIES", "1"))
 app = FastAPI(title="CIPHER-CHAT Educational E2EE Relay", version="3.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[ALLOWED_ORIGIN],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
