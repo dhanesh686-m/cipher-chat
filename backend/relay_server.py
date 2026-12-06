@@ -1,26 +1,43 @@
 """
-CIPHER-CHAT — Zero-Knowledge E2EE Relay Server (FastAPI + WebSocket).
-Stores ONLY public keys and relays opaque RSA-OAEP + AES-256-GCM ciphertexts.
+CIPHER-CHAT — Educational E2EE Relay Server (FastAPI + WebSocket).
+Stores ONLY public X25519 keys and relays opaque AES-256-GCM ciphertexts + routing IDs.
 Never sees private keys or plaintext messages.
 """
+import os
 import time
+from collections import defaultdict, deque
 from typing import Dict, List
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-app = FastAPI(title="CIPHER-CHAT Zero-Knowledge Relay", version="2.0.0")
+ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "https://dhanesh686-m-cipher-chat.static.hf.space")
+RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "30"))
+RATE_LIMIT_WINDOW_S = float(os.getenv("RATE_LIMIT_WINDOW_S", "10.0"))
+
+app = FastAPI(title="CIPHER-CHAT Educational E2EE Relay", version="3.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[ALLOWED_ORIGIN],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 # {username: {"public_key_jwk": dict, "fingerprint": str, "joined_at": float}}
 users: Dict[str, dict] = {}
 inboxes: Dict[str, List[dict]] = {}
 active_ws: Dict[str, WebSocket] = {}
+_rate_buckets: Dict[str, deque] = defaultdict(deque)
+
+
+def check_rate_limit(client_ip: str) -> None:
+    now = time.monotonic()
+    q = _rate_buckets[client_ip]
+    while q and now - q[0] > RATE_LIMIT_WINDOW_S:
+        q.popleft()
+    if len(q) >= RATE_LIMIT_MAX:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+    q.append(now)
 
 
 class RegisterReq(BaseModel):
@@ -32,7 +49,7 @@ class RegisterReq(BaseModel):
 class RelayPacket(BaseModel):
     sender: str
     recipient: str
-    encrypted_key: str
+    counter: int
     iv: str
     ciphertext: str
     ttl_seconds: int = 0
@@ -45,15 +62,17 @@ def health():
 
 
 @app.post("/api/register")
-def register(req: RegisterReq):
+def register(req: RegisterReq, request: Request):
+    check_rate_limit(request.client.host if request.client else "unknown")
     uname = req.username.strip()
     if not uname:
         raise HTTPException(status_code=400, detail="Username required")
-    if not req.public_key_jwk.get("n") or not req.public_key_jwk.get("e"):
-        raise HTTPException(status_code=400, detail="Valid RSA JWK (n, e) required")
+    jwk = req.public_key_jwk
+    if jwk.get("kty") != "OKP" or jwk.get("crv") != "X25519" or not jwk.get("x"):
+        raise HTTPException(status_code=400, detail="Valid X25519 JWK (kty=OKP, crv=X25519, x) required")
     users[uname] = {
         "username": uname,
-        "public_key_jwk": req.public_key_jwk,
+        "public_key_jwk": jwk,
         "fingerprint": req.fingerprint,
         "joined_at": time.time(),
     }
@@ -67,7 +86,8 @@ def list_users():
 
 
 @app.post("/api/send")
-async def send_packet(pkt: RelayPacket):
+async def send_packet(pkt: RelayPacket, request: Request):
+    check_rate_limit(request.client.host if request.client else "unknown")
     if pkt.recipient not in users:
         raise HTTPException(status_code=404, detail="Recipient not registered")
     envelope = pkt.model_dump()
