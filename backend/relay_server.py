@@ -14,6 +14,7 @@ from pydantic import BaseModel
 ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "https://dhanesh686-m-cipher-chat.static.hf.space")
 RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "30"))
 RATE_LIMIT_WINDOW_S = float(os.getenv("RATE_LIMIT_WINDOW_S", "10.0"))
+TRUSTED_PROXIES = int(os.getenv("TRUSTED_PROXIES", "1"))
 
 app = FastAPI(title="CIPHER-CHAT Educational E2EE Relay", version="3.0.0")
 app.add_middleware(
@@ -64,7 +65,9 @@ def health():
 def get_client_ip(request: Request) -> str:
     xff = request.headers.get("x-forwarded-for")
     if xff:
-        return xff.split(",")[0].strip()
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if len(parts) >= TRUSTED_PROXIES:
+            return parts[-TRUSTED_PROXIES]
     return request.client.host if request.client else "unknown"
 
 
