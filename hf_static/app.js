@@ -2,8 +2,9 @@ import {
   generateIdentity,
   importRecipientPublicKey,
   computeSafetyNumber,
-  encryptEnvelope,
-  decryptEnvelope,
+  createRatchetSession,
+  ratchetEncrypt,
+  ratchetDecrypt,
 } from "./crypto_engine.js";
 
 let identity = null;
@@ -32,8 +33,7 @@ function logWire(direction, packet) {
   card.className = "p-2 rounded-lg bg-black/70 border border-cyan-500/25 space-y-1 break-all";
   card.innerHTML = `
     <div class="text-cyan-300 font-bold">${direction} • ${packet.sender} → ${packet.recipient}</div>
-    <div class="text-gray-400">iv: ${packet.iv.slice(0, 16)}...</div>
-    <div class="text-amber-300">rsa_key: ${packet.encrypted_key.slice(0, 26)}...</div>
+    <div class="text-gray-400">counter: ${packet.counter} | iv: ${packet.iv.slice(0, 16)}...</div>
     <div class="text-green-400">cipher: ${packet.ciphertext.slice(0, 32)}...</div>
   `;
   box.prepend(card);
@@ -68,10 +68,15 @@ function appendChatMessage({ sender, text, isMe, ttl, file }) {
 
 async function addPeer(userObj) {
   if (!userObj || userObj.username === myUsername) return;
-  if (!userObj.public_key_jwk?.n || !userObj.public_key_jwk?.e) return;
+  const jwk = userObj.public_key_jwk;
+  if (jwk?.kty !== "OKP" || jwk?.crv !== "X25519" || !jwk?.x) return;
   try {
-    const keyObj = await importRecipientPublicKey(userObj.public_key_jwk);
-    peers.set(userObj.username, { ...userObj, keyObj });
+    const keyObj = await importRecipientPublicKey(jwk);
+    const existing = peers.get(userObj.username);
+    const session = existing?.fingerprint === userObj.fingerprint
+      ? existing.session
+      : await createRatchetSession(identity.keyPair.privateKey, keyObj, myUsername, userObj.username);
+    peers.set(userObj.username, { ...userObj, keyObj, session, verified: existing?.verified || false });
     renderPeers();
   } catch { /* skip malformed peer key */ }
 }
@@ -80,15 +85,33 @@ async function selectPeerByName(uname) {
   selectedPeer = peers.get(uname) || null;
   document.getElementById("active-peer").textContent = selectedPeer ? selectedPeer.username : "None selected";
   const safetyBox = document.getElementById("safety-box");
+  const safetyText = document.getElementById("safety-text");
+  const qrCanvas = document.getElementById("safety-qr");
+  const verifyBtn = document.getElementById("btn-verify-peer");
   if (selectedPeer && identity) {
     const num = await computeSafetyNumber(identity.fingerprint, selectedPeer.fingerprint);
-    safetyBox.textContent = `Safety Number (${myUsername} ↔ ${selectedPeer.username}): ${num}`;
+    const status = selectedPeer.verified ? " [VERIFIED]" : " [UNVERIFIED]";
+    safetyText.textContent = `Safety Number (${myUsername} ↔ ${selectedPeer.username}): ${num}${status}`;
+    if (window.QRCode && qrCanvas) {
+      window.QRCode.toCanvas(qrCanvas, `cipher-chat:${num}`, { width: 120, margin: 1 }, (err) => {
+        if (!err) qrCanvas.classList.remove("hidden");
+      });
+    }
+    if (verifyBtn) {
+      verifyBtn.textContent = selectedPeer.verified ? "VERIFIED ✓" : "MARK SAFETY NUMBER VERIFIED";
+    }
     safetyBox.classList.remove("hidden");
   } else {
     safetyBox.classList.add("hidden");
   }
   renderPeers();
 }
+
+document.getElementById("btn-verify-peer")?.addEventListener("click", async () => {
+  if (!selectedPeer) return;
+  selectedPeer.verified = !selectedPeer.verified;
+  await selectPeerByName(selectedPeer.username);
+});
 
 function renderPeers() {
   const el = document.getElementById("peers-list");
@@ -112,8 +135,13 @@ function renderPeers() {
 async function handleIncomingPacket(packet) {
   if (!identity || packet.recipient !== myUsername) return;
   logWire("RX", packet);
+  const peer = peers.get(packet.sender);
+  if (!peer?.session) {
+    appendChatMessage({ sender: "SYSTEM", text: `Unknown peer ${packet.sender}; sync peers first.`, isMe: false, ttl: 0 });
+    return;
+  }
   try {
-    const plain = await decryptEnvelope(packet, identity.keyPair.privateKey);
+    const plain = await ratchetDecrypt(peer.session, packet, packet.sender, myUsername);
     if (packet.kind === "file") {
       const f = JSON.parse(plain);
       appendChatMessage({ sender: packet.sender, isMe: false, ttl: packet.ttl_seconds || 0, file: f });
@@ -154,11 +182,22 @@ document.getElementById("btn-connect").addEventListener("click", async () => {
     badge.className = "mono text-xs px-3 py-1.5 rounded-full bg-green-500/20 text-green-300 border border-green-500/40";
   } else if (mode === "relay") {
     try {
-      const res = await fetch(`${getRelayUrl()}/api/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: myUsername, public_key_jwk: identity.publicJwk, fingerprint: identity.fingerprint }),
-      });
+      let res = null;
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        badge.textContent = attempt === 1 ? "CONNECTING TO RELAY..." : `WAKING RENDER SERVER (RETRY ${attempt}/4)...`;
+        badge.className = "mono text-xs px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        try {
+          res = await fetch(`${getRelayUrl()}/api/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: myUsername, public_key_jwk: identity.publicJwk, fingerprint: identity.fingerprint }),
+          });
+          if (res.ok) break;
+        } catch {
+          if (attempt === 4) throw new Error("Relay unreachable after 4 attempts");
+        }
+        await new Promise((r) => setTimeout(r, attempt * 1500));
+      }
       const data = await res.json();
       for (const u of data.users || []) await addPeer(u);
       if (relayPollTimer) clearInterval(relayPollTimer);
@@ -237,7 +276,7 @@ document.getElementById("btn-rtc-finish").addEventListener("click", async () => 
 async function sendEncryptedPayload(plaintext, kind = "text", fileMeta = null) {
   if (!identity || !selectedPeer) return alert("Connect and select a peer first.");
   const ttl = Number(document.getElementById("ttl-select").value);
-  const env = await encryptEnvelope(plaintext, selectedPeer.keyObj);
+  const env = await ratchetEncrypt(selectedPeer.session, plaintext, myUsername, selectedPeer.username);
   const packet = { sender: myUsername, recipient: selectedPeer.username, ...env, ttl_seconds: ttl, kind };
   logWire("TX", packet);
 

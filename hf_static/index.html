@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CIPHER-CHAT | Zero-Knowledge RSA-2048 + AES-256-GCM E2EE Messenger</title>
+  <title>CIPHER-CHAT | Educational X25519 + AES-256-GCM E2EE Messenger</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <style>
     body { background: #050505; color: #e5e7eb; font-family: system-ui, -apple-system, sans-serif; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
@@ -18,8 +19,8 @@
       <div class="flex items-center gap-3">
         <span class="w-3 h-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_12px_#22c55e]"></span>
         <div>
-          <div class="mono text-lg font-bold text-white">CIPHER-<span class="text-green-400">CHAT</span> <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-green-400 border border-green-500/30">ZERO-KNOWLEDGE E2EE</span></div>
-          <div class="mono text-[11px] text-gray-400">RSA-OAEP-2048 Key Exchange • AES-256-GCM • Safety Numbers • Disappearing TTL • Multi-Tab / WebRTC P2P / FastAPI Relay</div>
+          <div class="mono text-lg font-bold text-white">CIPHER-<span class="text-green-400">CHAT</span> <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-green-400 border border-green-500/30">EDUCATIONAL E2EE</span></div>
+          <div class="mono text-[11px] text-gray-400">X25519 ECDH • Symmetric Ratchet • AES-256-GCM • QR Safety Numbers • Multi-Tab / WebRTC P2P / FastAPI Relay</div>
         </div>
       </div>
       <div id="conn-badge" class="mono text-xs px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">NOT CONNECTED</div>
@@ -32,11 +33,11 @@
           <div class="text-green-400 font-bold border-b border-white/10 pb-2">1. IDENTITY &amp; TRANSPORT</div>
           <input id="username-input" type="text" placeholder="Your Handle (e.g. Dhanesh)" class="w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-white" />
           <select id="transport-mode" class="w-full bg-black/80 border border-white/15 rounded-lg px-3 py-2 text-white">
-            <option value="relay">FastAPI Zero-Knowledge Relay</option>
+            <option value="relay">FastAPI Ciphertext Relay (Render)</option>
             <option value="tab">Multi-Tab E2EE (Same Browser, Instant)</option>
             <option value="webrtc">WebRTC P2P (Cross-Device Serverless)</option>
           </select>
-          <button id="btn-connect" class="w-full py-2.5 rounded-lg bg-green-500 text-black font-bold hover:bg-green-400">GENERATE RSA-2048 &amp; CONNECT</button>
+          <button id="btn-connect" class="w-full py-2.5 rounded-lg bg-green-500 text-black font-bold hover:bg-green-400">GENERATE X25519 &amp; CONNECT</button>
           <div class="p-2.5 rounded-lg bg-black/60 border border-white/10 space-y-1 text-[11px]">
             <div class="text-gray-400">Your Key Fingerprint:</div>
             <div id="my-fp" class="text-cyan-300 break-all">--</div>
@@ -61,7 +62,11 @@
             <button id="btn-refresh-peers" class="text-[10px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20">SYNC</button>
           </div>
           <div id="peers-list" class="space-y-1.5 text-[11px] text-gray-400">Connect to discover peers (open a 2nd tab to test).</div>
-          <div id="safety-box" class="hidden p-2 rounded-lg bg-green-500/10 border border-green-500/30 text-[10px] text-green-300"></div>
+          <div id="safety-box" class="hidden p-2 rounded-lg bg-green-500/10 border border-green-500/30 text-[10px] text-green-300 space-y-2">
+            <div id="safety-text"></div>
+            <canvas id="safety-qr" class="mx-auto rounded bg-white p-1 hidden"></canvas>
+            <button id="btn-verify-peer" class="w-full py-1 rounded bg-green-500/20 border border-green-500/40 text-green-200 font-bold">MARK SAFETY NUMBER VERIFIED</button>
+          </div>
         </div>
       </aside>
 
@@ -96,8 +101,8 @@
 
       <!-- RIGHT PANEL: ZERO-KNOWLEDGE WIRE INSPECTOR -->
       <aside class="lg:col-span-3 glass rounded-2xl p-4 space-y-3 mono text-xs">
-        <div class="text-cyan-400 font-bold border-b border-white/10 pb-2">3. WIRE INSPECTOR (ZERO-KNOWLEDGE)</div>
-        <p class="text-[11px] text-gray-400">Every packet below is captured on the wire before decryption, proving no plaintext leaves your device:</p>
+        <div class="text-cyan-400 font-bold border-b border-white/10 pb-2">3. WIRE INSPECTOR (CIPHERTEXT)</div>
+        <p class="text-[11px] text-gray-400">Every packet below is captured on the wire before decryption, showing opaque ciphertext and counter:</p>
         <div id="wire-log" class="space-y-2 max-h-[440px] overflow-y-auto text-[10px]"></div>
       </aside>
     </div>
