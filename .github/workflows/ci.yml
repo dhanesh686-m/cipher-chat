@@ -8,7 +8,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: node --check hf_static/app.js hf_static/crypto_engine.js
+      - run: node --check hf_static/app.js
+      - run: node --check hf_static/crypto_engine.js
       - run: node --test tests/crypto_engine.test.mjs
       - uses: actions/setup-python@v5
         with:
