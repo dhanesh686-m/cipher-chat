@@ -1,0 +1,28 @@
+{
+  "name": "cipher-chat",
+  "version": "1.0.0",
+  "description": "> **Educational Notice:** CIPHER-CHAT is an **educational prototype**, **not Signal**, and **has not been audited**. Do not use it for sensitive or production communications.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhanesh686-m/cipher-chat.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/dhanesh686-m/cipher-chat/issues"
+  },
+  "homepage": "https://github.com/dhanesh686-m/cipher-chat#readme",
+  "devDependencies": {
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^3.4.19"
+  }
+}
