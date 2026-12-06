@@ -15,8 +15,8 @@ async function setupPair() {
   const bob = await generateIdentity();
   const alicePub = await importRecipientPublicKey(alice.publicJwk);
   const bobPub = await importRecipientPublicKey(bob.publicJwk);
-  const aliceSess = await createRatchetSession(alice.keyPair.privateKey, bobPub, "alice", "bob");
-  const bobSess = await createRatchetSession(bob.keyPair.privateKey, alicePub, "bob", "alice");
+  const aliceSess = await createRatchetSession(alice.keyPair.privateKey, alice.keyPair.publicKey, bobPub);
+  const bobSess = await createRatchetSession(bob.keyPair.privateKey, bob.keyPair.publicKey, alicePub);
   return { alice, bob, aliceSess, bobSess };
 }
 
@@ -70,4 +70,37 @@ test("tampered ciphertext is rejected", async () => {
   bytes[0] ^= 0xff;
   env.ciphertext = btoa(String.fromCharCode(...bytes));
   await assert.rejects(() => ratchetDecrypt(bobSess, env, "alice", "bob"));
+});
+
+test("same display name for both users still produces matching chains", async () => {
+  const { aliceSess, bobSess } = await setupPair();
+  const env = await ratchetEncrypt(aliceSess, "same-name-ok", "Dhanesh", "Dhanesh");
+  assert.equal(await ratchetDecrypt(bobSess, env, "Dhanesh", "Dhanesh"), "same-name-ok");
+});
+
+test("A->B counter 0 and B->A counter 0 use different keys and reflected message is rejected", async () => {
+  const { aliceSess, bobSess } = await setupPair();
+  const envA = await ratchetEncrypt(aliceSess, "from-A", "alice", "bob");
+  const envB = await ratchetEncrypt(bobSess, "from-B", "bob", "alice");
+  assert.equal(envA.counter, 0);
+  assert.equal(envB.counter, 0);
+  // Normal cross-direction works
+  assert.equal(await ratchetDecrypt(bobSess, envA, "alice", "bob"), "from-A");
+  assert.equal(await ratchetDecrypt(aliceSess, envB, "bob", "alice"), "from-B");
+  // Reflecting A's own message back to A must fail
+  await assert.rejects(() => ratchetDecrypt(aliceSess, envA, "alice", "bob"));
+});
+
+test("identical or all-zero X25519 public key is rejected", async () => {
+  const alice = await generateIdentity();
+  await assert.rejects(
+    () => createRatchetSession(alice.keyPair.privateKey, alice.keyPair.publicKey, alice.keyPair.publicKey),
+    /identical/
+  );
+  const zeroJwk = { kty: "OKP", crv: "X25519", x: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
+  const zeroPub = await importRecipientPublicKey(zeroJwk);
+  await assert.rejects(
+    () => createRatchetSession(alice.keyPair.privateKey, alice.keyPair.publicKey, zeroPub),
+    /all-zero|low-order/
+  );
 });

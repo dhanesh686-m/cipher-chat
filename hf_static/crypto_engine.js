@@ -28,7 +28,7 @@ export async function importRecipientPublicKey(jwk) {
     "jwk",
     jwk,
     { name: "X25519" },
-    false,
+    true,
     []
   );
 }
@@ -69,19 +69,39 @@ async function hmacStep(chainKeyBytes, labelByte) {
   return new Uint8Array(sig);
 }
 
-export async function createRatchetSession(myPrivateKey, peerPublicKey, myName, peerName) {
+function compareBytes(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return a.length - b.length;
+}
+
+export async function createRatchetSession(myPrivateKey, myPublicKey, peerPublicKey) {
+  const myRaw = new Uint8Array(await crypto.subtle.exportKey("raw", myPublicKey));
+  const peerRaw = new Uint8Array(await crypto.subtle.exportKey("raw", peerPublicKey));
+  if (peerRaw.every((b) => b === 0)) {
+    throw new Error("Rejected all-zero X25519 public key");
+  }
+  const cmp = compareBytes(myRaw, peerRaw);
+  if (cmp === 0) {
+    throw new Error("Rejected identical X25519 public key");
+  }
   const sharedBits = await crypto.subtle.deriveBits(
     { name: "X25519", public: peerPublicKey },
     myPrivateKey,
     256
   );
-  const [first, second] = [myName, peerName].sort();
-  const rootA = await hkdfRootKey(sharedBits, `cipher-chat-v3:${first}->${second}`);
-  const rootB = await hkdfRootKey(sharedBits, `cipher-chat-v3:${second}->${first}`);
-  const isFirst = myName === first;
+  if (new Uint8Array(sharedBits).every((b) => b === 0)) {
+    throw new Error("Rejected low-order X25519 public key");
+  }
+  const firstHex = b64Encode(cmp < 0 ? myRaw : peerRaw);
+  const secondHex = b64Encode(cmp < 0 ? peerRaw : myRaw);
+  const rootAB = await hkdfRootKey(sharedBits, `cipher-chat-v3:${firstHex}->${secondHex}`);
+  const rootBA = await hkdfRootKey(sharedBits, `cipher-chat-v3:${secondHex}->${firstHex}`);
+  const isFirst = cmp < 0;
   return {
-    sendChainKey: isFirst ? rootA : rootB,
-    recvChainKey: isFirst ? rootB : rootA,
+    sendChainKey: isFirst ? rootAB : rootBA,
+    recvChainKey: isFirst ? rootBA : rootAB,
     sendCounter: 0,
     recvCounter: 0,
     skippedKeys: new Map(),

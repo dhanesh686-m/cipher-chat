@@ -75,7 +75,7 @@ async function addPeer(userObj) {
     const existing = peers.get(userObj.username);
     const session = existing?.fingerprint === userObj.fingerprint
       ? existing.session
-      : await createRatchetSession(identity.keyPair.privateKey, keyObj, myUsername, userObj.username);
+      : await createRatchetSession(identity.keyPair.privateKey, identity.keyPair.publicKey, keyObj);
     peers.set(userObj.username, { ...userObj, keyObj, session, verified: existing?.verified || false });
     renderPeers();
   } catch { /* skip malformed peer key */ }
