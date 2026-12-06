@@ -5,6 +5,7 @@ import {
   createRatchetSession,
   ratchetEncrypt,
   ratchetDecrypt,
+  buildRelayMessage,
 } from "./crypto_engine.js";
 
 let identity = null;
@@ -277,7 +278,7 @@ async function sendEncryptedPayload(plaintext, kind = "text", fileMeta = null) {
   if (!identity || !selectedPeer) return alert("Connect and select a peer first.");
   const ttl = Number(document.getElementById("ttl-select").value);
   const env = await ratchetEncrypt(selectedPeer.session, plaintext, myUsername, selectedPeer.username);
-  const packet = { sender: myUsername, recipient: selectedPeer.username, ...env, ttl_seconds: ttl, kind };
+  const packet = buildRelayMessage(myUsername, selectedPeer.username, env, ttl, kind);
   logWire("TX", packet);
 
   const mode = getMode();

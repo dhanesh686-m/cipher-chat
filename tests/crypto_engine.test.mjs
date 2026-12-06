@@ -8,6 +8,7 @@ import {
   createRatchetSession,
   ratchetEncrypt,
   ratchetDecrypt,
+  buildRelayMessage,
 } from "../hf_static/crypto_engine.js";
 
 async function setupPair() {
@@ -105,11 +106,11 @@ test("identical or all-zero X25519 public key is rejected", async () => {
   );
 });
 
-test("relay POST payload contains only opaque ciphertext, iv, counter, and routing IDs", async () => {
+test("buildRelayMessage produces only opaque ciphertext, iv, counter, and routing IDs", async () => {
   const { aliceSess } = await setupPair();
   const secret = "TOP_SECRET_PLAINTEXT_12345";
   const env = await ratchetEncrypt(aliceSess, secret, "alice", "bob");
-  const packet = { sender: "alice", recipient: "bob", ...env, ttl_seconds: 0, kind: "text" };
+  const packet = buildRelayMessage("alice", "bob", env, 0, "text");
   const json = JSON.stringify(packet);
   const parsed = JSON.parse(json);
 

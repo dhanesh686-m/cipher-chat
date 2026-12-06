@@ -128,6 +128,18 @@ export async function ratchetEncrypt(session, plaintext, sender, recipient) {
   };
 }
 
+export function buildRelayMessage(sender, recipient, encryptedEnvelope, ttlSeconds = 0, kind = "text") {
+  return {
+    sender,
+    recipient,
+    counter: encryptedEnvelope.counter,
+    iv: encryptedEnvelope.iv,
+    ciphertext: encryptedEnvelope.ciphertext,
+    ttl_seconds: ttlSeconds,
+    kind,
+  };
+}
+
 export async function ratchetDecrypt(session, envelope, sender, recipient) {
   const counter = Number(envelope.counter);
   if (!Number.isInteger(counter) || counter < 0) {
