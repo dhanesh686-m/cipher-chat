@@ -53,6 +53,30 @@ class TestRelayServer(unittest.TestCase):
         r_over = self.client.post("/api/register", json={"username": "over", "public_key_jwk": jwk, "fingerprint": "AA"})
         self.assertEqual(r_over.status_code, 429)
 
+    def test_rate_limiter_uses_first_hop_x_forwarded_for(self):
+        jwk = {"kty": "OKP", "crv": "X25519", "x": "abc123"}
+        for i in range(relay_server.RATE_LIMIT_MAX):
+            r = self.client.post(
+                "/api/register",
+                json={"username": f"xff{i}", "public_key_jwk": jwk, "fingerprint": "AA"},
+                headers={"X-Forwarded-For": "203.0.113.9, 10.0.0.1"},
+            )
+            self.assertEqual(r.status_code, 200)
+        # Same first hop is rate-limited
+        r_over = self.client.post(
+            "/api/register",
+            json={"username": "xff_over", "public_key_jwk": jwk, "fingerprint": "AA"},
+            headers={"X-Forwarded-For": "203.0.113.9, 10.0.0.2"},
+        )
+        self.assertEqual(r_over.status_code, 429)
+        # Different first hop is allowed
+        r_other = self.client.post(
+            "/api/register",
+            json={"username": "xff_other", "public_key_jwk": jwk, "fingerprint": "AA"},
+            headers={"X-Forwarded-For": "198.51.100.7, 10.0.0.1"},
+        )
+        self.assertEqual(r_other.status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

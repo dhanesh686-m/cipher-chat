@@ -61,9 +61,16 @@ def health():
     return {"status": "ok", "service": "cipher-chat-relay", "online_users": len(users)}
 
 
+def get_client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 @app.post("/api/register")
 def register(req: RegisterReq, request: Request):
-    check_rate_limit(request.client.host if request.client else "unknown")
+    check_rate_limit(get_client_ip(request))
     uname = req.username.strip()
     if not uname:
         raise HTTPException(status_code=400, detail="Username required")
@@ -87,7 +94,7 @@ def list_users():
 
 @app.post("/api/send")
 async def send_packet(pkt: RelayPacket, request: Request):
-    check_rate_limit(request.client.host if request.client else "unknown")
+    check_rate_limit(get_client_ip(request))
     if pkt.recipient not in users:
         raise HTTPException(status_code=404, detail="Recipient not registered")
     envelope = pkt.model_dump()
