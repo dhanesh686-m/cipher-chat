@@ -25,8 +25,8 @@ node --test tests\crypto_engine.test.mjs
 ## What Is Verified vs. Simulated / Educational
 | Component | Status | Verification / Notes |
 | --- | --- | --- |
-| X25519 ECDH + Symmetric Ratchet (`crypto_engine.js`) | **Verified** | `node --test tests\crypto_engine.test.mjs`: **5/5** passed (normal flow, replay rejection, out-of-order once, `MAX_SKIP=32` limit, tampered ciphertext). |
-| FastAPI Relay (`backend/relay_server.py`) | **Verified** | `.\.venv\Scripts\python.exe tests\test_relay_server.py`: **3/3** passed (opaque ciphertext storage, strict CORS, `429` rate limiting). |
+| X25519 ECDH + Symmetric Ratchet (`crypto_engine.js`) | **Verified** | `node --test tests\crypto_engine.test.mjs`: **9/9** passed (normal flow, replay rejection, out-of-order once, `MAX_SKIP=32`, tampered ciphertext, same display name, reflected message rejected, identical/all-zero key rejected, `buildRelayMessage()`). |
+| FastAPI Relay (`backend/relay_server.py`) | **Verified** | `.\.venv\Scripts\python.exe tests\test_relay_server.py`: **4/4** passed (opaque ciphertext storage, strict CORS, `429` rate limiting, `X-Forwarded-For` last-trusted-hop). |
 | QR Safety-Number Verification (`app.js`) | **Educational** | Renders `qrcode` canvas + manual `"MARK SAFETY NUMBER VERIFIED"` toggle; not verified in live browser UI. |
 | Render Cold-Start Wake-Up (`app.js`) | **Educational** | 4-attempt retry loop with backoff; not tested against live Render cold start. |
 

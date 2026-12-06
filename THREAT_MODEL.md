@@ -12,7 +12,8 @@ In this repository, **"ciphertext-only relay"** means the FastAPI server (`backe
 - **Message confidentiality & integrity:** AES-256-GCM with per-message keys derived from an HMAC-SHA-256 symmetric ratchet, bound to `sender|recipient|counter` via AAD.
 - **Forward secrecy (limited):** Forward secrecy holds **only within a session and only for chain keys already deleted**.
 - **Replay & out-of-order:** Monotonic `counter` + bounded `skippedKeys` cache (`MAX_SKIP = 32`) rejects replays and excessive skips.
-- **Relay abuse:** Strict CORS (`ALLOWED_ORIGIN`) and per-IP sliding-window rate limiting (`429`).
+- **Relay abuse:** Strict CORS (`ALLOWED_ORIGIN`) and per-IP sliding-window rate limiting (`429`) using the last `TRUSTED_PROXIES=1` `X-Forwarded-For` entry.
+- **Strict CSP:** `script-src 'self'` with vendored `qrcode.min.js` and compiled `tailwind.css` (no runtime third-party scripts).
 
 ## 4. What Is NOT Protected
 - **Key theft:** Theft of the in-memory X25519 private key or root secret lets an attacker recompute all chain keys from message 0.
