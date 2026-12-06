@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "> **Educational Notice:** CIPHER-CHAT is an **educational prototype**, **not Signal**, and **has not been audited**. Do not use it for sensitive or production communications.",
   "main": "index.js",
+  "type": "module",
   "directories": {
     "test": "tests"
   },
